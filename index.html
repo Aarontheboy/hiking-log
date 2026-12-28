@@ -63,6 +63,7 @@ dialog{border:0;border-radius:12px;color:var(--ink);width:min(380px,calc(100% - 
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:819px){#search{top:calc(12px + env(safe-area-inset-top))}#tools{top:calc(12px + env(safe-area-inset-top))}#layers{top:calc(66px + env(safe-area-inset-top))}#home,#one{padding-bottom:env(safe-area-inset-bottom)}#toast{top:calc(16px + env(safe-area-inset-top))}}
+.yr{display:flex;align-items:baseline;justify-content:space-between;margin:0;padding:18px 20px 8px;font-size:18px;border-bottom:1px solid var(--line)}.yr span{font-size:13px;font-weight:500;color:var(--soft)}
 </style>
 </head>
 <body>
@@ -3046,21 +3047,19 @@ If you want to offset all timestamps of a track such that the first one is zero,
     if (now.getMonth() === 11) Y.add(now.getFullYear() + 1);
     for (const h of hikes.values()) Y.add(h.year);
     const ys = [...Y].sort((a, b) => b - a);
-    if (!Y.has(year)) {
-      const d = [...hikes.values()].filter((h) => h.status !== "plan" && h.year <= now.getFullYear()).map((h) => h.year);
-      year = d.length ? Math.max(...d) : now.getFullYear();
-    }
-    $("years").replaceChildren(...ys.map((y) => {
-      const b = el("button", null, y);
+    if (year && !Y.has(year)) year = null;
+    $("years").replaceChildren(...[null, ...ys].map((y) => {
+      const b = el("button", null, y || "全部");
       b.setAttribute("aria-pressed", y === year);
       b.onclick = () => {
-        year = y;
+        year = y === year ? null : y;
         draw();
+        $("home").scrollTop = 0;
         if (phone() && snapI === 0) snap(1);
       };
       return b;
     }));
-    const L = [...hikes.values()].filter((h) => h.year === year), A = L.filter((h) => h.status !== "plan").sort((a, b) => (b.date || "").localeCompare(a.date || "")), P = L.filter((h) => h.status === "plan"), S = (k) => A.reduce((a, h) => a + (h[k] || 0), 0);
+    const L = [...hikes.values()].filter((h) => !year || h.year === year), A = L.filter((h) => h.status !== "plan").sort((a, b) => b.year - a.year || (b.date || "").localeCompare(a.date || "")), P = L.filter((h) => h.status === "plan"), S = (k) => A.reduce((a, h) => a + (h[k] || 0), 0);
     $("sum").replaceChildren(stat("登山次數", A.length), stat("距離", S("km").toFixed(1), "km"), stat("爬升", n0(S("gain")), "m"), stat("時間", `${S("sec") / 3600 | 0}`, "小時"));
     const s = done();
     $("goal").replaceChildren(...[[1, "百岳", 100], [2, "小百岳", 100], [3, "谷關七雄", 7]].map(([k, n, t2]) => {
@@ -3071,7 +3070,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
       d.append(el("span", null, n), el("b", null, `${c}/${t2}`), r);
       return d;
     }));
-    $("list").replaceChildren(...A.map((h) => {
+    $("list").replaceChildren(...A.flatMap((h, i) => {
       const b = el("button", "row"), d = el("div"), m = el("div", "meta");
       d.append(el("time", null, h.date ? long(h.date) : "日期未填"), el("strong", null, h.name));
       if (h.km) m.append(stat("距離", h.km.toFixed(1), "km"));
@@ -3082,14 +3081,17 @@ If you want to offset all timestamps of a track such that the first one is zero,
       if (!h.hasTrack) d.append(el("em", null, "補上軌跡"));
       b.append(thumb(h), d);
       b.onclick = () => location.hash = "h-" + h.id;
-      return b;
+      if (year || i && A[i - 1].year === h.year) return [b];
+      const c = A.filter((x) => x.year === h.year).length, t2 = el("h2", "yr", h.year);
+      t2.append(el("span", null, `${c} 次`));
+      return [t2, b];
     }));
     $("none").hidden = A.length > 0;
     $("none").textContent = year > now.getFullYear() ? `${year} 年的第一座山會出現在這裡。` : "還沒有紀錄。匯入 Garmin 的 GPX，第一條路線就會畫在地圖上。";
     $("planH").hidden = !P.length;
     $("plans").replaceChildren(...P.map((h) => {
       const b = el("button", "row p"), d = el("div");
-      d.append(el("strong", null, h.name), el("time", null, h.top ? n0(h.top) + " m" : ""));
+      d.append(el("strong", null, h.name), el("time", null, [h.top && n0(h.top) + " m", !year && h.year + " 年"].filter(Boolean).join("，")));
       b.append(thumb(h), d);
       b.onclick = () => location.hash = "h-" + h.id;
       return b;
@@ -3128,7 +3130,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
     else toast(n > 1 ? `匯入了 ${n} 筆` : "匯入好了");
     draw();
     if (last2) {
-      year = hikes.get(last2).year;
+      if (year) year = hikes.get(last2).year;
       if (n > 1) draw();
       else if (cur === last2) open(last2);
       else location.hash = "h-" + last2;
@@ -3671,9 +3673,9 @@ If you want to offset all timestamps of a track such that the first one is zero,
   $("dlg").querySelector("form").onsubmit = guard(async () => {
     const n = $("nName").value.trim(), d = $("nDate").value || null, p = peaks_default.find((p2) => p2[0] === n);
     if (!n) return;
-    const y = d ? +d.slice(0, 4) : year;
+    const y = d ? +d.slice(0, 4) : year || now.getFullYear();
     await save({ id: newId(), name: n, date: d, year: y, status: kd(), media: [], note: "", ...p ? { top: p[1], at: [p[2], p[3]] } : {} });
-    year = y;
+    if (year) year = y;
     draw();
   });
   function route() {
