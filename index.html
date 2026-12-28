@@ -588,7 +588,7 @@ return maplibregl$1;
   var REPO = "hiking-data";
   var FILE = "records.json";
   var NEW_REPO = `https://github.com/new?name=${REPO}&visibility=private&description=${encodeURIComponent("登山紀錄同步資料")}`;
-  var NEW_KEY = `https://github.com/settings/personal-access-tokens/new?name=hiking-log-sync&description=${encodeURIComponent("登山紀錄同步")}&expires_in=366&contents=write`;
+  var NEW_KEY = `https://github.com/settings/personal-access-tokens/new?name=hiking-log-sync&description=${encodeURIComponent("登山紀錄同步")}&expires_in=365&contents=write`;
   var LS = { get: (k) => {
     try {
       return JSON.parse(localStorage["sy_" + k] || "null");
