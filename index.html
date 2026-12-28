@@ -75,6 +75,7 @@ svg .far{fill:#d3d6dc}svg .near{fill:#b9bdc6}svg .way{fill:none;stroke:#eef0f3;s
 #entry{position:relative}#enBack{position:absolute;z-index:2;top:12px;left:12px;border:0;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25)}#enBack::before{content:"←";margin-right:6px}#enArt svg{display:block;width:100%;height:170px;background:#e4e6ea}#entry header{display:block;padding:16px 20px 0}#entry header p{margin:0}#enK{font-size:13px;color:var(--soft)}#enN{font-size:27px;line-height:1.25;font-weight:700;margin:2px 0}#enS{font-size:14px;color:var(--soft)}#enS.got{color:var(--deep);font-weight:600}
 #enA{display:flex;gap:8px;padding:14px 20px 16px}#enA button{flex:1;min-height:46px}#enF{padding:0 20px 6px}#enF>div{display:grid;grid-template-columns:76px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}#enF span{color:var(--soft)}#enF b{font-weight:600}
 #entry section{padding:18px 20px;border-top:1px solid var(--line)}#entry section h2{margin:0 0 10px;font-size:16px}#entry section p{margin:0 0 6px}#enPb{display:grid;gap:8px}.ps{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;border-radius:8px;background:#f1f2f4;font-size:14.5px}.ps b{font-weight:700}.p1{background:#fff0e8;color:#8f2d08}.p2{background:#fff7da;color:#6b5200}#enWb{margin:0;padding-left:20px;display:grid;gap:5px}#enM .grid{padding:0}#enL{display:grid;gap:4px}#enL a{color:#0b5cad;font-weight:600;font-size:14.5px;padding:7px 0}#entry .src{font-size:12.5px;color:var(--soft);margin:12px 0 0}
+#oT{display:flex;align-items:flex-start;gap:10px}#oT h1{flex:1;min-width:0;overflow-wrap:anywhere}#ren{flex:none;display:flex;align-items:center;gap:5px;min-height:34px;padding:0 10px;font-size:13px}#ren svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}#renF{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}#renF input{flex:1 1 100%;min-width:0;min-height:46px;font-size:18px;font-weight:600;border:1px solid #b9bcc4;border-radius:8px;padding:0 12px}#oT[hidden],#renF[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -113,7 +114,7 @@ svg .far{fill:#d3d6dc}svg .near{fill:#b9bdc6}svg .way{fill:none;stroke:#eef0f3;s
     <section><h2>出發前查</h2><div id="enL"></div><p class="src">資料整理於 2026 年 12 月，里程和爬升會因走法不同有出入。證件、山屋、封山和路況以官方當天公告為準。</p></section>
   </div>
   <div id="one" hidden>
-    <header><button id="back">所有紀錄</button><p id="oDate"></p><h1 id="oName"></h1><div id="tags"></div></header>
+    <header><button id="back">所有紀錄</button><p id="oDate"></p><div id="oT"><h1 id="oName"></h1><button id="ren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.500 19z M13.500 7l3.500 3.500"/></svg>改名字</button></div><form id="renF" hidden><input id="renI" maxlength="40" required aria-label="新名字" autocomplete="off" enterkeyhint="done"><button class="pri">儲存</button><button type="button" id="renX">取消</button></form><div id="tags"></div></header>
     <div id="nums" class="st"></div>
     <div id="need" hidden><p id="needT"></p><button id="needB" class="pri">選擇軌跡檔</button><small>在 Garmin Connect 打開那次活動，從右上角選單選「匯出 GPX」。FIT、TCX、KML 和原始檔 ZIP 也可以。</small></div>
     <div id="more">
@@ -2803,10 +2804,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
       if (h.status === "plan") continue;
       if (h.key === e.key) return h;
       if (e.t) {
-        if (h.name.includes(e.base)) return h;
+        if ([h.name, ...h.aka || []].some((n) => n.includes(e.base))) return h;
         continue;
       }
-      const far = h.at && e.ll ? dist(h.at, e.ll) : null, names = [h.name, ...h.peaks || []].map((n) => OLD[n] || n);
+      const far = h.at && e.ll ? dist(h.at, e.ll) : null, names = [h.name, ...h.aka || [], ...h.peaks || []].map((n) => OLD[n] || n);
       if (names.includes(e.name)) {
         if (!same(e.name)) return h;
         if (!h.key && (far === null ? e.kind === "百岳" : far < 3500)) return h;
@@ -2814,6 +2815,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
       if (e.near && h.hasTrack && far !== null && far < 2300 && Math.abs((h.top || 0) - e.h) < 25) return h;
     }
     return null;
+  }
+  function renamed(h, name) {
+    const hit = (n) => everything.some((e) => e.t ? n.includes(e.base) : e.name === (OLD[n] || n));
+    return { name, aka: hit(name) ? [] : [.../* @__PURE__ */ new Set([...h.aka || [], ...hit(h.name) ? [h.name] : []])] };
   }
   var count = (k, hikes2) => SETS[k][1].filter((e) => lit(e, hikes2)).length;
   var NS = "http://www.w3.org/2000/svg";
@@ -3553,6 +3558,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
     pop?.remove();
     dot.remove();
     view2("one");
+    $2("oT").hidden = false;
+    $2("renF").hidden = true;
     $2("one").scrollTop = 0;
     $2("bar").hidden = true;
     $2("fresh").replaceChildren();
@@ -3917,13 +3924,36 @@ If you want to offset all timestamps of a track such that the first one is zero,
     clearTimeout(mT);
     memo(cur, $2("memo").value);
   };
-  $2("eName").onchange = guard(async () => {
-    const v = $2("eName").value.trim();
-    if (v) {
-      await patch(cur, { name: v });
-      details(hikes.get(cur));
+  var rename = async (v) => {
+    const id = cur, h = hikes.get(id);
+    v = v.trim();
+    if (!h || !v || v === h.name) return;
+    await patch(id, renamed(h, v));
+    if (cur === id) details(hikes.get(id));
+    toast("名字改好了");
+  };
+  var renaming = (on2) => {
+    $2("oT").hidden = on2;
+    $2("renF").hidden = !on2;
+    if (on2) {
+      $2("renI").value = hikes.get(cur).name;
+      $2("renI").focus();
+      $2("renI").select();
     }
+  };
+  $2("ren").onclick = () => renaming(true);
+  $2("renX").onclick = () => renaming(false);
+  $2("renI").onkeydown = (e) => {
+    if (e.key === "Escape") renaming(false);
+  };
+  $2("renF").onsubmit = guard(async (e) => {
+    e.preventDefault();
+    const v = $2("renI").value;
+    if (!v.trim()) return;
+    await rename(v);
+    renaming(false);
   });
+  $2("eName").onchange = guard(() => rename($2("eName").value));
   $2("eDate").onchange = guard(async () => {
     const v = $2("eDate").value;
     await patch(cur, { date: v || null, ...v ? { year: +v.slice(0, 4) } : {} });
