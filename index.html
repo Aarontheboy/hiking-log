@@ -2927,7 +2927,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
       });
       b.append(a);
     }
-    pop = new ml.Popup({ closeButton: false, offset: [0, -30], className: "pp", maxWidth: "260px" }).setLngLat([p[2], p[3]]).setDOMContent(b).addTo(map);
+    pop = new ml.Popup({ closeButton: false, focusAfterOpen: false, offset: [0, -30], className: "pp", maxWidth: "260px" }).setLngLat([p[2], p[3]]).setDOMContent(b).addTo(map);
   }
   map.on("click", "peaks", (e) => {
     if (!busy) showPeak(e.features[0].properties.i);
